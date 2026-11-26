@@ -462,7 +462,7 @@ function App() {
       if (res.hasUpdate && res.remoteInfo) {
         setUpdateInfo(res.remoteInfo)
       } else {
-        setToast(`THOGAI is up to date (v${res.currentVersion})`)
+        setToast(`THOGAI is up to date (v${res.latestVersion || res.currentVersion})`)
       }
     } catch {
       setToast('Failed to check for updates. Check internet connection.')

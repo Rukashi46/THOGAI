@@ -356,12 +356,30 @@ public class ThogaiNotificationPlugin extends Plugin {
                 Context context = getContext();
                 java.net.URL url = new java.net.URL(apkUrl);
                 java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+                conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(60000);
-                conn.connect();
 
-                if (conn.getResponseCode() != java.net.HttpURLConnection.HTTP_OK) {
-                    call.reject("HTTP error downloading APK: " + conn.getResponseCode());
+                int status = conn.getResponseCode();
+                int redirects = 0;
+                while ((status == java.net.HttpURLConnection.HTTP_MOVED_TEMP ||
+                        status == java.net.HttpURLConnection.HTTP_MOVED_PERM ||
+                        status == java.net.HttpURLConnection.HTTP_SEE_OTHER ||
+                        status == 307 || status == 308) && redirects < 5) {
+                    String newUrl = conn.getHeaderField("Location");
+                    if (newUrl == null || newUrl.isEmpty()) break;
+                    conn.disconnect();
+                    url = new java.net.URL(newUrl);
+                    conn = (java.net.HttpURLConnection) url.openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(60000);
+                    status = conn.getResponseCode();
+                    redirects++;
+                }
+
+                if (status != java.net.HttpURLConnection.HTTP_OK) {
+                    call.reject("HTTP error downloading APK: " + status);
                     return;
                 }
 

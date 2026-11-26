@@ -17,9 +17,47 @@ console.log(`🚀 Building THOGAI APK (${isRelease ? 'Release' : 'Debug'})...`)
 console.log(`========================================\n`)
 
 try {
+  const androidDir = path.join(rootDir, 'android')
+
+  // Step 0: Synchronize version.json with build.gradle & package.json
+  const gradlePath = path.join(androidDir, 'app', 'build.gradle')
+  if (fs.existsSync(gradlePath)) {
+    const gradleContent = fs.readFileSync(gradlePath, 'utf8')
+    const vcMatch = gradleContent.match(/versionCode\s+(\d+)/)
+    const vnMatch = gradleContent.match(/versionName\s+"([^"]+)"/)
+    const currentVersionCode = vcMatch ? parseInt(vcMatch[1], 10) : 9
+    const currentVersionName = vnMatch ? vnMatch[1] : '1.1.7'
+
+    const versionJsonPath = path.join(rootDir, 'public', 'version.json')
+    let releaseNotes = 'Enhanced update detection with dual GitHub Releases and Vercel checking, seamless APK redirects, AI receipt scanner, and predictive cash flow.'
+    if (fs.existsSync(versionJsonPath)) {
+      try {
+        const existing = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'))
+        if (existing.releaseNotes) releaseNotes = existing.releaseNotes
+      } catch {}
+    }
+
+    const versionData = {
+      version: currentVersionName,
+      versionCode: currentVersionCode,
+      apkUrl: 'https://thogai.vercel.app/THOGAI.apk',
+      releaseNotes,
+      publishedAt: new Date().toISOString().slice(0, 10)
+    }
+    fs.writeFileSync(versionJsonPath, JSON.stringify(versionData, null, 2))
+    console.log(`📝 Synchronized public/version.json to v${currentVersionName} (code ${currentVersionCode})`)
+  }
+
   // Step 1: Web build
-  console.log('📦 Step 1/3: Compiling web assets with Vite...')
+  console.log('\n📦 Step 1/3: Compiling web assets with Vite...')
   execSync('npm run build', { cwd: rootDir, stdio: 'inherit' })
+
+  // Ensure dist has the newest version.json
+  const distVersionPath = path.join(rootDir, 'dist', 'version.json')
+  const pubVersionPath = path.join(rootDir, 'public', 'version.json')
+  if (fs.existsSync(pubVersionPath) && fs.existsSync(path.join(rootDir, 'dist'))) {
+    fs.copyFileSync(pubVersionPath, distVersionPath)
+  }
 
   // Step 2: Capacitor sync
   console.log('\n📲 Step 2/3: Syncing web assets to Android platform...')
@@ -27,7 +65,6 @@ try {
 
   // Step 3: Gradle APK compilation
   console.log(`\n⚙️ Step 3/3: Compiling Android APK with Gradle (${gradleTask})...`)
-  const androidDir = path.join(rootDir, 'android')
   execSync(`${gradlewCmd} ${gradleTask}`, { cwd: androidDir, stdio: 'inherit' })
 
   // Step 4: Copy APK to root dist-apk folder
